@@ -1,0 +1,166 @@
+// The page: hill, topic roll, speaking session and summary.
+// #test shows the step 1 growth slider. #sim pretends to speak, for trying the page where the mic can't be used.
+{
+  const $ = (id) => document.getElementById(id);
+  const canvas = $('hill'), status = $('status'), panel = $('panel'), bar = $('bar'), slider = $('grow');
+  const pct = $('pct'), count = $('count'), play = $('play'), icon = $('playIcon');
+  const cat = $('cat'), topic = $('topic'), soon = $('soon');
+  const said = $('said'), dot = $('dot'), heard = $('heard'), time = $('time');
+  const FULL_SECONDS = 45;
+  const SIM = location.hash === '#sim';
+  let hill, roll, forest, listener, playing = false, last = 0, current = null;
+
+  const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  const setState = (s) => { panel.dataset.state = s; };
+
+  // ---- topic roll ----
+  const doRoll = async () => {
+    soon.textContent = '';
+    setState('rolling');
+    const pick = await roll.spin();
+    if (!pick) return;
+    current = pick;
+    cat.textContent = pick.cat;
+    topic.textContent = 'Your topic: ' + pick.t;
+    setState('landed');
+    $('start').focus({ preventScroll: true });
+  };
+  $('give').addEventListener('click', doRoll);
+  $('again').addEventListener('click', doRoll);
+
+  // ---- speaking session ----
+  let sess = null, wake = null;
+  const NOTICES = {
+    denied: 'Microphone access is off, so I can\'t hear you. Allow the microphone for this site in your browser settings, then tap Start speaking again.',
+    nomic: 'No microphone was found. Connect one, or try on your phone.',
+    nomedia: 'This browser can\'t use the microphone. Try Chrome or Safari.',
+    other: 'The microphone couldn\'t start. Close other apps using it and try again.',
+    nowords: 'Live words aren\'t available here, so I\'m following your voice level instead. Trees still grow and pauses still count.'
+  };
+
+  const startSpeaking = async () => {
+    soon.textContent = '';
+    $('ask').textContent = current ? current.t : '';
+    said.textContent = '';
+    time.textContent = '0:00';
+    heard.textContent = 'Starting the mic';
+    setState('asking');
+    listener = new Listener({
+      onWords: (t) => { said.textContent = t.split(' ').slice(-40).join(' '); },
+      onNotice: (w) => {
+        if (w === 'denied') { endSession(true); soon.textContent = NOTICES.denied; }
+        else soon.textContent = NOTICES[w] || '';
+      }
+    });
+    try {
+      const mode = await listener.start(SIM);
+      if (mode === 'level') soon.textContent = 'This browser can\'t show live words, so I\'m following your voice level. Trees still grow and pauses still count.';
+      if (mode === 'sim') soon.textContent = 'Pretend speech, for trying the page.';
+    } catch (why) {
+      setState('landed');
+      soon.textContent = NOTICES[why] || NOTICES.other;
+      return;
+    }
+    try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { wake = null; }
+    const now = performance.now();
+    sess = { t0: now, last: now, spoke: 0, quietSince: now, started: false, longest: 0, grownAtStart: forest.grownCount(), saved: now };
+    setState('speaking');
+    requestAnimationFrame(sessionTick);
+  };
+
+  const sessionTick = (now) => {
+    if (!sess) return;
+    const dt = Math.min(0.1, (now - sess.last) / 1000); sess.last = now;
+    const speaking = listener.speaking(now);
+    if (speaking) {
+      if (sess.started) sess.longest = Math.max(sess.longest, (now - sess.quietSince) / 1000);
+      sess.started = true; sess.quietSince = now; sess.spoke += dt;
+    }
+    const quiet = (now - sess.quietSince) / 1000;
+    forest.step(dt, speaking, sess.started ? quiet : 0);
+    time.textContent = mmss(sess.spoke);
+    const drying = sess.started && !speaking && quiet > 5;
+    dot.className = speaking ? 'on' : drying ? 'dry' : '';
+    heard.textContent = speaking ? 'Listening' : !sess.started ? 'Start whenever you\'re ready' : drying ? 'Keep talking, the plants are drying' : 'Paused ' + Math.floor(quiet) + 's';
+    if (now - sess.saved > 2000) { forest.save(); sess.saved = now; }
+    requestAnimationFrame(sessionTick);
+  };
+
+  const endSession = (silent) => {
+    if (!sess) { if (listener) listener.stop(); return; }
+    listener.stop();
+    const s = sess; sess = null;
+    try { wake && wake.release(); } catch (e) { } wake = null;
+    forest.save();
+    if (silent) { setState('landed'); return; }
+    $('sTime').textContent = mmss(s.spoke);
+    $('sWords').textContent = listener.mode === 'level' ? 'not counted' : String(listener.words());
+    $('sPause').textContent = Math.round(s.longest) + 's';
+    $('sTrees').textContent = String(Math.max(0, forest.grownCount() - s.grownAtStart));
+    soon.textContent = '';
+    setState('summary');
+  };
+
+  $('start').addEventListener('click', startSpeaking);
+  $('finish').addEventListener('click', () => endSession(false));
+  $('done').addEventListener('click', () => { setState('idle'); soon.textContent = ''; });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && forest) forest.save(); });
+
+  // ---- step 1 test slider ----
+  const show = () => {
+    const v = hill.p * 100;
+    slider.value = v.toFixed(1);
+    slider.style.setProperty('--v', v + '%');
+    pct.textContent = Math.round(v) + '%';
+    count.textContent = `${hill.grownCount()} of ${hill.count} plants`;
+  };
+  const setPlaying = (on) => {
+    playing = on;
+    icon.setAttribute('d', on ? 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z' : 'M8 5.5v13l10.5-6.5z');
+    play.setAttribute('aria-label', on ? 'Pause growth' : 'Play growth');
+    if (on) { last = performance.now(); requestAnimationFrame(tick); }
+  };
+  const tick = (t) => {
+    if (!playing) return;
+    const dt = Math.min(0.1, (t - last) / 1000); last = t;
+    hill.setProgress(hill.p + dt / FULL_SECONDS);
+    show();
+    if (hill.p >= 1) { setPlaying(false); return; }
+    requestAnimationFrame(tick);
+  };
+  slider.addEventListener('input', () => {
+    if (playing) setPlaying(false);
+    hill.setProgress(slider.value / 100);
+    show();
+  });
+  play.addEventListener('click', () => {
+    if (!playing && hill.p >= 1) { hill.setProgress(0); show(); }
+    setPlaying(!playing);
+  });
+  addEventListener('resize', () => hill && hill.resize());
+
+  const boot = async () => {
+    try {
+      roll = new Roll($('reel'), $('track'));
+      hill = new Hill(canvas);
+      await hill.load('assets/');
+      status.classList.add('gone');
+      if (location.hash === '#test' || location.hash === '#check') {
+        show(); bar.hidden = false;
+      } else {
+        forest = new Forest(hill);     // your saved forest, or the bare hill the first time
+        panel.hidden = false;
+      }
+      if (location.hash === '#check') {
+        const r = hill.check();
+        status.classList.remove('gone');
+        status.textContent = `At 100%: ${r.atFull.pixelsOff} of ${r.atFull.pixels} pixels differ from the forest picture (largest ${r.atFull.maxDiff}). ` +
+          `At 0%: ${r.atStart.pixelsOff} differ from the bare hill (largest ${r.atStart.maxDiff}).`;
+        hill.invalidate();
+      }
+    } catch (e) {
+      status.textContent = e.message || 'The hill could not load.';
+    }
+  };
+  boot();
+}

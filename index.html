@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Speaking hill preview</title>
+<meta name="claude:search" content="A calm speaking-practice page where a bare green hill fills with trees as you talk. Tap Give me a topic and topics roll like a lottery draw, then speak: live words and a timer show while trees grow, plants dry during long pauses, and a summary shows time spoken, words and new trees. Full-screen illustrated landscape with one minimal glass panel, similar to a habit tracker.">
+<meta name="theme-color" content="#fffeed">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="hill" aria-label="A hill that grows trees as you speak"></canvas>
+
+<header id="top">
+  <p id="line">Speak, and the hill grows.</p>
+</header>
+
+<p id="status" role="status">Loading the hill</p>
+
+<main id="panel" data-state="idle" hidden>
+  <p id="cat" aria-hidden="true">&nbsp;</p>
+  <div id="reel" aria-hidden="true"><div id="track"></div></div>
+  <p id="topic" class="sr" aria-live="polite"></p>
+  <section id="live" aria-label="While you speak">
+    <p id="ask"></p>
+    <p id="said" aria-live="off"></p>
+    <p id="meta"><span id="dot"></span><span id="heard">Listening</span><span id="time">0:00</span></p>
+  </section>
+  <section id="sum" aria-label="Your session">
+    <p class="big">Nice work.</p>
+    <dl>
+      <div><dt>Time spoken</dt><dd id="sTime">0:00</dd></div>
+      <div><dt>Words</dt><dd id="sWords">0</dd></div>
+      <div><dt>Longest pause</dt><dd id="sPause">0s</dd></div>
+      <div><dt>New trees</dt><dd id="sTrees">0</dd></div>
+    </dl>
+  </section>
+  <div id="actions">
+    <button id="give" class="main" type="button">Give me a topic</button>
+    <button id="start" class="main" type="button">Start speaking</button>
+    <button id="again" class="quiet" type="button">Roll again</button>
+    <button id="finish" class="main" type="button">Finish</button>
+    <button id="done" class="main" type="button">Done</button>
+  </div>
+  <p id="soon" role="status"></p>
+</main>
+
+<section id="bar" aria-label="Test controls" hidden>
+  <button id="play" type="button" aria-label="Play growth">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d="M8 5.5v13l10.5-6.5z"/></svg>
+  </button>
+  <label for="grow" class="sr">Growth</label>
+  <input id="grow" type="range" min="0" max="100" step="0.1" value="0">
+  <output id="pct" for="grow">0%</output>
+  <p id="count">0 of 0 plants</p>
+</section>
+
+<script src="js/topics.js"></script>
+<script src="js/questions.js"></script>
+<script src="js/hill.js"></script>
+<script src="js/roll.js"></script>
+<script src="js/listen.js"></script>
+<script src="js/forest.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
