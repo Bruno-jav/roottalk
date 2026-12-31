@@ -20,12 +20,37 @@
     const pick = await roll.spin();
     if (!pick) return;
     current = pick;
-    cat.textContent = pick.cat;
+    cat.textContent = Roll.label(pick.cat);
     topic.textContent = 'Your topic: ' + pick.t;
     setState('landed');
     $('start').focus({ preventScroll: true });
   };
   $('give').addEventListener('click', doRoll);
+
+  // ---- subject picker ----
+  const subjBtn = $('subject'), sheet = $('sheet'), subjName = $('subjName');
+  const openSheet = (on) => {
+    sheet.hidden = !on; subjBtn.setAttribute('aria-expanded', String(on)); panel.classList.toggle('picking', on);
+    if (on) (sheet.querySelector('[aria-selected=true]') || sheet.firstElementChild).focus({ preventScroll: true });
+  };
+  const drawSheet = () => {
+    subjName.textContent = Roll.label(roll.subject);
+    sheet.replaceChildren(...Roll.subjects.map((s) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', String(s.key === roll.subject));
+      const dot = document.createElement('i'), name = document.createElement('span'), n = document.createElement('small');
+      name.textContent = s.label; n.textContent = s.count;
+      b.append(dot, name, n);
+      b.addEventListener('click', () => {
+        roll.subject = s.key; drawSheet(); openSheet(false);
+        if (panel.dataset.state === 'landed') { setState('idle'); soon.textContent = ''; }
+        subjBtn.focus({ preventScroll: true });
+      });
+      return b;
+    }));
+  };
+  subjBtn.addEventListener('click', () => openSheet(sheet.hidden));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !sheet.hidden) { openSheet(false); subjBtn.focus(); } });
   $('again').addEventListener('click', doRoll);
 
   // ---- speaking session ----
@@ -142,6 +167,7 @@
   const boot = async () => {
     try {
       roll = new Roll($('reel'), $('track'));
+      drawSheet();
       hill = new Hill(canvas);
       await hill.load('assets/');
       status.classList.add('gone');
