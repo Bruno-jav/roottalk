@@ -13,3 +13,5 @@ progress is kept in your browser.
 - `assets/`: the two pictures and the plant masks made from them
 
 Add `#sim` to the address to try it with pretend speech, or `#test` for the growth slider.
+
+Live test copy: https://bruno-jav.github.io/roottalk/
