@@ -54,7 +54,7 @@
         this.retried = false;
         this.startSpeech();
         // if it never starts hearing, follow the voice level instead
-        this.watch = setTimeout(() => { if (this.running && this.mode === 'speech' && !this.audioOk) this.toLevel('no-audio'); }, 5000);
+        this.watch = setTimeout(() => { if (this.running && this.mode === 'speech' && !this.audioOk) this.toLevel('no-audio'); }, 8000);
         return this.mode;
       }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
