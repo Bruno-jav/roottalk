@@ -81,11 +81,14 @@ void main(){
   vec2 fc=vec2(gl_FragCoord.x,uView.y-gl_FragCoord.y);
   vec2 ip=(fc-uRect.xy)/uRect.z;
   vec2 uv=ip/uImg;
-  vec3 st=texture2D(uStage,clamp(uv,0.0,1.0)).rgb;
+  // beside the picture, the hill carries on as a mirror of its own edges (plants there grow too);
+  // far out on very wide screens it fades into a soft blur, before the mirror would reach the walkers
+  float mx=mod(uv.x,2.0); mx=mx>1.0?2.0-mx:mx;
+  vec3 st=texture2D(uStage,vec2(mx,clamp(uv.y,0.0,1.0))).rgb;
   vec2 bu=clamp(uv,0.0,1.0);
   vec3 back=mix(texture2D(uAmbB,bu).rgb,texture2D(uAmbA,bu).rgb,uP);
-  float f=1.0;
-  if(uFade>0.0) f=smoothstep(0.0,uFade,min(ip.x,uImg.x-ip.x));
+  float ext=max(-uv.x,uv.x-1.0);
+  float f=1.0-smoothstep(0.28,0.37,ext);
   gl_FragColor=vec4(mix(back,st,f),1.0);
 }`;
 

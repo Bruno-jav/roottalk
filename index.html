@@ -6,7 +6,7 @@
 <meta http-equiv="Pragma" content="no-cache">
 <script>
   // phones can keep an old copy of this page: if a newer version is out, load it
-  window.ROOTTALK_VERSION = '13';
+  window.ROOTTALK_VERSION = '14';
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => {
     if (d.v !== window.ROOTTALK_VERSION && sessionStorage.getItem('rtReload') !== d.v) {
       sessionStorage.setItem('rtReload', d.v);
@@ -21,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=13">
+<link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
 <canvas id="hill" aria-label="A hill that grows trees as you speak"></canvas>
@@ -63,7 +63,7 @@
     <button id="done" class="main" type="button">Done</button>
   </div>
   <p id="soon" role="status"></p>
-  <p id="ver" aria-hidden="true">v13</p>
+  <p id="ver" aria-hidden="true">v14</p>
 </main>
 
 <section id="bar" aria-label="Test controls" hidden>
@@ -76,13 +76,13 @@
   <p id="count">0 of 0 plants</p>
 </section>
 
-<script src="js/topics.js?v=13"></script>
-<script src="js/questions.js?v=13"></script>
-<script src="js/hill.js?v=13"></script>
-<script src="js/roll.js?v=13"></script>
-<script src="js/assess.js?v=13"></script>
-<script src="js/listen.js?v=13"></script>
-<script src="js/forest.js?v=13"></script>
-<script src="js/app.js?v=13"></script>
+<script src="js/topics.js?v=14"></script>
+<script src="js/questions.js?v=14"></script>
+<script src="js/hill.js?v=14"></script>
+<script src="js/roll.js?v=14"></script>
+<script src="js/assess.js?v=14"></script>
+<script src="js/listen.js?v=14"></script>
+<script src="js/forest.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
 </body>
 </html>
