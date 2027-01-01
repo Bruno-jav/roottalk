@@ -41,8 +41,17 @@
       if (AC) { try { this.ctx = new AC(); this.ctx.resume().catch(() => {}); } catch (e) { this.ctx = null; } }
       if (WEBVIEW) this.onNotice('webview');
       if (SR && ANDROID) {
-        // On Android the recogniser asks for the mic itself and needs it to itself.
+        // Android's recogniser says "not-allowed" unless the site already has the mic,
+        // so ask for it first (this shows Chrome's prompt), free it, then start the recogniser.
+        let granted = false;
+        try { granted = (await navigator.permissions.query({ name: 'microphone' })).state === 'granted'; } catch (e) { }
+        this.note('mic permission: ' + (granted ? 'granted' : 'asking'));
+        if (!granted && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+          try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(t => t.stop()); }
+          catch (e) { this.running = false; throw Listener.why(e); }
+        }
         this.mode = 'speech';
+        this.retried = false;
         this.startSpeech();
         // if it never starts hearing, follow the voice level instead
         this.watch = setTimeout(() => { if (this.running && this.mode === 'speech' && !this.audioOk) this.toLevel('no-audio'); }, 5000);
@@ -103,6 +112,14 @@
       rec.onerror = (ev) => {
         this.note('error ' + ev.error);
         if (ev.error === 'no-speech' || ev.error === 'aborted') return;
+        if (ev.error === 'not-allowed' && !this.audioOk && ANDROID && !this.retried && !WEBVIEW) {
+          // the first try can be refused while the mic is still being released: try once more
+          this.retried = true;
+          if (this.rec === rec) this.rec = null;
+          try { rec.onend = null; rec.abort(); } catch (e) { }
+          setTimeout(() => { if (this.running && this.mode === 'speech') this.startSpeech(); }, 600);
+          return;
+        }
         if (ev.error === 'not-allowed' && !this.audioOk) {
           // refused: the person said no, or this browser doesn't allow speech here
           if (this.rec === rec) { this.rec = null; }
