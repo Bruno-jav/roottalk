@@ -6,6 +6,7 @@
 {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const ANDROID = /Android/i.test(navigator.userAgent);
+  const WEBVIEW = ANDROID && /; wv\)/.test(navigator.userAgent);   // an app's built-in browser
 
   class Listener {
     constructor({ onWords, onNotice }) {
@@ -18,6 +19,7 @@
       this.finals = '';
       this.interim = '';
       this.level = 0;
+      this.webview = WEBVIEW;
     }
 
     static why(e) {
@@ -29,75 +31,96 @@
     }
 
     // Resolves once listening has started; rejects with 'denied', 'nomic' or 'nomedia'.
+    // Call it straight from the tap: phones only let sound start inside a tap.
     async start(simulate) {
-      this.running = true; this.finals = ''; this.interim = ''; this.heardAt = -1e9;
+      this.running = true; this.finals = ''; this.current = ''; this.heardAt = -1e9; this.audioOk = false;
       if (simulate) { this.mode = 'sim'; this.startSim(); return this.mode; }
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        if (!SR) throw 'nomedia';
-      }
-      // Ask for the mic first, so a refusal is clear and immediate.
-      let stream = null;
-      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-        try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-        catch (e) { this.running = false; throw Listener.why(e); }
-      }
-      if (SR) {
-        // On Android the recogniser needs the mic to itself; elsewhere the volume meter helps spot pauses.
-        if (stream && !ANDROID) this.startLevel(stream); else if (stream) stream.getTracks().forEach(t => t.stop());
+      // the volume meter's sound engine is made now, inside the tap, or phones keep it silent
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { try { this.ctx = new AC(); this.ctx.resume().catch(() => {}); } catch (e) { this.ctx = null; } }
+      if (WEBVIEW) this.onNotice('webview');
+      if (SR && ANDROID) {
+        // On Android the recogniser asks for the mic itself and needs it to itself.
         this.mode = 'speech';
         this.startSpeech();
-      } else {
-        this.mode = 'level';
-        this.startLevel(stream);
+        // if it never starts hearing, follow the voice level instead
+        this.watch = setTimeout(() => { if (this.running && this.mode === 'speech' && !this.audioOk) this.toLevel('no-audio'); }, 5000);
+        return this.mode;
       }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (!SR) throw 'nomedia';
+        this.mode = 'speech'; this.startSpeech(); return this.mode;
+      }
+      let stream = null;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+      catch (e) { this.running = false; throw Listener.why(e); }
+      this.startLevel(stream);
+      if (SR) { this.mode = 'speech'; this.startSpeech(); } else this.mode = 'level';
       return this.mode;
+    }
+
+    // recognition can't be used here: keep going on the voice level
+    toLevel(reason) {
+      if (this.rec) { const r = this.rec; this.rec = null; try { r.onend = null; r.abort(); } catch (e) { } }
+      this.inSpeech = false;
+      this.mode = 'level';
+      if (this.meter) { this.onNotice('nowords', reason); return; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { this.onNotice('nomedia'); return; }
+      navigator.mediaDevices.getUserMedia({ audio: true })
+        .then((st) => { if (!this.running) { st.getTracks().forEach(t => t.stop()); return; } this.startLevel(st); this.onNotice('nowords', reason); })
+        .catch((e) => this.onNotice(Listener.why(e)));
     }
 
     startSpeech() {
       const rec = new SR();
       const lang = (navigator.language || '').toLowerCase().startsWith('en') ? navigator.language : 'en-US';
-      rec.lang = lang; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
-      rec.onspeechstart = () => { this.inSpeech = true; this.heardAt = performance.now(); };
+      rec.lang = lang; rec.continuous = !ANDROID; rec.interimResults = true; rec.maxAlternatives = 1;
+      rec.onaudiostart = () => { this.audioOk = true; };
+      rec.onspeechstart = () => { this.audioOk = true; this.inSpeech = true; this.heardAt = performance.now(); };
       rec.onspeechend = () => { this.inSpeech = false; };
       rec.onresult = (ev) => {
+        this.audioOk = true;
         this.heardAt = performance.now();
-        let interim = '';
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          const r = ev.results[i];
-          if (r.isFinal) this.finals += ' ' + r[0].transcript.trim();
-          else interim += ' ' + r[0].transcript.trim();
+        // rebuild this round's text from all its results; some phones repeat earlier words in each result
+        const parts = [];
+        for (let i = 0; i < ev.results.length; i++) {
+          const t = ev.results[i][0].transcript.trim();
+          if (!t) continue;
+          const prev = parts[parts.length - 1];
+          if (prev && t.toLowerCase().startsWith(prev.toLowerCase())) parts[parts.length - 1] = t;
+          else parts.push(t);
         }
-        this.interim = interim;
+        this.current = parts.join(' ');
         this.onWords(this.text());
       };
       rec.onerror = (ev) => {
-        const w = Listener.why(ev);
         if (ev.error === 'no-speech' || ev.error === 'aborted') return;
-        if (w === 'denied' && ev.error === 'not-allowed') { this.stop(); this.onNotice('denied'); return; }
-        // the recogniser is unavailable (offline, blocked service): keep going on voice level
-        this.rec = null; this.inSpeech = false;
-        try { rec.onend = null; rec.abort(); } catch (e) { }
-        if (!this.meter) {
-          navigator.mediaDevices.getUserMedia({ audio: true }).then(s => this.startLevel(s)).catch(() => {});
+        if (ev.error === 'not-allowed' && !this.audioOk) {
+          // refused: the person said no, or this browser doesn't allow speech here
+          if (this.rec === rec) { this.rec = null; }
+          try { rec.onend = null; rec.abort(); } catch (e) { }
+          if (WEBVIEW) { this.stop(); this.onNotice('denied'); return; }
+          this.toLevel('not-allowed');
+          return;
         }
-        this.mode = 'level';
-        this.onNotice('nowords');
+        this.toLevel(ev.error || 'error');
       };
       rec.onend = () => {
-        // phones stop the recogniser after a quiet moment: start it again while the session runs
+        // phones stop the recogniser after each phrase or quiet moment: keep the words and start again
         if (this.running && this.rec === rec) {
-          this.finals += ' ' + this.interim.trim(); this.interim = '';
-          setTimeout(() => { if (this.running && this.rec === rec) { try { rec.start(); } catch (e) { } } }, 150);
+          if (this.current) { this.finals += ' ' + this.current; this.current = ''; }
+          setTimeout(() => { if (this.running && this.rec === rec) { try { rec.start(); } catch (e) { } } }, 120);
         }
       };
       this.rec = rec;
-      try { rec.start(); } catch (e) { }
+      try { rec.start(); } catch (e) { this.toLevel('start-failed'); }
     }
 
     startLevel(stream) {
       const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC || !stream) return;
-      const ctx = new AC();
+      if (!stream) return;
+      const ctx = this.ctx || (AC && new AC());
+      if (!ctx) return;
       const src = ctx.createMediaStreamSource(stream);
       const an = ctx.createAnalyser(); an.fftSize = 1024;
       src.connect(an);
@@ -141,7 +164,7 @@
       return now - this.heardAt < 700;
     }
 
-    text() { return (this.finals + ' ' + this.interim).replace(/\s+/g, ' ').trim(); }
+    text() { return (this.finals + ' ' + (this.current || '')).replace(/\s+/g, ' ').trim(); }
     words() { const t = this.text(); return t ? t.split(' ').length : 0; }
 
     stop() {
@@ -151,10 +174,11 @@
         cancelAnimationFrame(this.meterRaf);
         this.meter.stream.getTracks().forEach(t => t.stop());
         this.meter.ctx.close().catch(() => {});
-        this.meter = null;
+        this.meter = null; this.ctx = null;
       }
-      clearInterval(this.simTimer);
-      this.finals += ' ' + this.interim; this.interim = '';
+      if (this.ctx) { this.ctx.close().catch(() => {}); this.ctx = null; }
+      clearInterval(this.simTimer); clearTimeout(this.watch);
+      if (this.current) { this.finals += ' ' + this.current; this.current = ''; }
     }
   }
 

@@ -60,7 +60,8 @@
     nomic: 'No microphone was found. Connect one, or try on your phone.',
     nomedia: 'This browser can\'t use the microphone. Try Chrome or Safari.',
     other: 'The microphone couldn\'t start. Close other apps using it and try again.',
-    nowords: 'Live words aren\'t available here, so I\'m following your voice level instead. Trees still grow and pauses still count.'
+    nowords: 'Live words aren\'t available here, so I\'m following your voice level instead. Trees still grow and pauses still count.',
+    webview: 'Tip: this looks like an app\'s built-in browser, which often can\'t hear you. For speech, open this page in Chrome.'
   };
 
   const startSpeaking = async () => {
@@ -72,9 +73,9 @@
     setState('asking');
     listener = new Listener({
       onWords: (t) => { said.textContent = t.split(' ').slice(-40).join(' '); },
-      onNotice: (w) => {
-        if (w === 'denied') { endSession(true); soon.textContent = NOTICES.denied; }
-        else soon.textContent = NOTICES[w] || '';
+      onNotice: (w, reason) => {
+        if (w === 'denied') { endSession(true); soon.textContent = NOTICES.denied + (listener && listener.webview ? ' ' + NOTICES.webview : ''); }
+        else soon.textContent = (NOTICES[w] || NOTICES.other) + (reason ? ` (${reason})` : '');
       }
     });
     try {
