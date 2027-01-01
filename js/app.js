@@ -101,7 +101,7 @@
     if (!dbg) { dbg = document.createElement('pre'); dbg.style.cssText = 'position:fixed;left:8px;top:8px;right:8px;z-index:99;margin:0;padding:8px;font:11px/1.35 monospace;background:rgba(255,255,255,.88);color:#1f3a1c;border-radius:8px;white-space:pre-wrap;pointer-events:none'; document.body.appendChild(dbg); }
     const L = listener, ua = navigator.userAgent;
     dbg.textContent = [
-      'v7  speech api: ' + (window.SpeechRecognition ? 'yes' : window.webkitSpeechRecognition ? 'webkit' : 'no') + '   app browser: ' + (L.webview ? 'yes' : 'no'),
+      'v8  speech api: ' + (window.SpeechRecognition ? 'yes' : window.webkitSpeechRecognition ? 'webkit' : 'no') + '   app browser: ' + (L.webview ? 'yes' : 'no'),
       'mode: ' + L.mode + '   hearing: ' + (L.audioOk ? 'yes' : 'no') + '   level: ' + (L.level || 0).toFixed(3) + '   sound engine: ' + (L.ctx ? L.ctx.state : L.meter ? L.meter.ctx.state : 'none'),
       'words: ' + L.words(),
       ...L.log,

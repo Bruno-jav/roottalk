@@ -39,6 +39,8 @@
       // the volume meter's sound engine is made now, inside the tap, or phones keep it silent
       const AC = window.AudioContext || window.webkitAudioContext;
       if (AC) { try { this.ctx = new AC(); this.ctx.resume().catch(() => {}); } catch (e) { this.ctx = null; } }
+      // on Android keep it paused while the recogniser runs, so it can't hold the phone's audio
+      if (this.ctx && ANDROID && SR) this.ctx.suspend().catch(() => {});
       if (WEBVIEW) this.onNotice('webview');
       if (SR && ANDROID) {
         // Android's recogniser says "not-allowed" unless the site already has the mic,
@@ -72,6 +74,7 @@
     // recognition can't be used here: keep going on the voice level
     toLevel(reason) {
       this.note('to level: ' + reason);
+      if (this.ctx) this.ctx.resume().catch(() => {});
       if (this.rec) { const r = this.rec; this.rec = null; try { r.onend = null; r.abort(); } catch (e) { } }
       this.inSpeech = false;
       this.mode = 'level';
@@ -87,10 +90,15 @@
     startSpeech() {
       this.note('speech start');
       const rec = new SR();
-      const lang = (navigator.language || '').toLowerCase().startsWith('en') ? navigator.language : 'en-US';
+      // use a widely supported English; local variants like en-SG can leave phones silent
+      const nav = (navigator.language || '').replace('_', '-');
+      const forced = new URLSearchParams(location.search).get('lang');
+      const lang = forced || (/^en-(US|GB|IN|AU|CA)$/i.test(nav) ? nav : 'en-US');
+      this.note('lang ' + lang + (nav && nav !== lang ? ' (phone says ' + nav + ')' : ''));
       rec.lang = lang; rec.continuous = !ANDROID; rec.interimResults = true; rec.maxAlternatives = 1;
       rec.onaudiostart = () => { this.audioOk = true; this.note('audio on'); };
       rec.onstart = () => this.note('rec started');
+      rec.onsoundstart = () => { this.audioOk = true; this.note('sound heard'); };
       rec.onspeechstart = () => { this.audioOk = true; this.inSpeech = true; this.heardAt = performance.now(); };
       rec.onspeechend = () => { this.inSpeech = false; };
       rec.onresult = (ev) => {
