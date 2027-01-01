@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <canvas id="hill" aria-label="A hill that grows trees as you speak"></canvas>
@@ -21,6 +21,7 @@
 <p id="status" role="status">Loading the hill</p>
 
 <main id="panel" data-state="idle" hidden>
+  <button id="tuck" type="button" aria-label="Hide the card to see the hill" aria-expanded="true"><i></i></button>
   <p id="cat" aria-hidden="true">&nbsp;</p>
   <div id="reel" aria-hidden="true"><div id="track"></div></div>
   <p id="topic" class="sr" aria-live="polite"></p>
@@ -30,13 +31,13 @@
     <p id="meta"><span id="dot"></span><span id="heard">Listening</span><span id="time">0:00</span></p>
   </section>
   <section id="sum" aria-label="Your session">
-    <p class="big">Nice work.</p>
     <dl>
-      <div><dt>Time spoken</dt><dd id="sTime">0:00</dd></div>
-      <div><dt>Words</dt><dd id="sWords">0</dd></div>
-      <div><dt>Longest pause</dt><dd id="sPause">0s</dd></div>
-      <div><dt>New trees</dt><dd id="sTrees">0</dd></div>
+      <div><dd id="sTime">0:00</dd><dt>spoken</dt></div>
+      <div><dd id="sWords">0</dd><dt>words</dt></div>
+      <div><dd id="sPause">0s</dd><dt>longest pause</dt></div>
+      <div><dd id="sTrees">0</dd><dt>new trees</dt></div>
     </dl>
+    <div id="fb" aria-label="How it went"></div>
   </section>
   <button id="subject" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="sheet">
     <span>Subject</span><b id="subjName">Mixed</b>
@@ -63,12 +64,13 @@
   <p id="count">0 of 0 plants</p>
 </section>
 
-<script src="js/topics.js?v=9"></script>
-<script src="js/questions.js?v=9"></script>
-<script src="js/hill.js?v=9"></script>
-<script src="js/roll.js?v=9"></script>
-<script src="js/listen.js?v=9"></script>
-<script src="js/forest.js?v=9"></script>
-<script src="js/app.js?v=9"></script>
+<script src="js/topics.js?v=10"></script>
+<script src="js/questions.js?v=10"></script>
+<script src="js/hill.js?v=10"></script>
+<script src="js/roll.js?v=10"></script>
+<script src="js/assess.js?v=10"></script>
+<script src="js/listen.js?v=10"></script>
+<script src="js/forest.js?v=10"></script>
+<script src="js/app.js?v=10"></script>
 </body>
 </html>

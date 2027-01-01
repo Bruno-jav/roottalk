@@ -1,10 +1,10 @@
 // The forest you have grown, kept in this browser.
-// Plants grow in the hill's own order; about 20 seconds of speaking grows one.
+// Plants grow in the hill's own order; about 5 seconds of speaking grows one.
 // After 5 seconds of silence, grown plants dry and brown one by one; speaking turns them green again.
 // Days you miss dry a few plants a little.
 {
   const KEY = 'roottalk.forest.v1';
-  const SECONDS_PER_PLANT = 20;
+  const SECONDS_PER_PLANT = 5;
   const QUIET_BEFORE_DRYING = 5;     // seconds of silence before plants start to dry
   const DRY_SECONDS = 5;             // one plant takes this long to turn fully brown
   const GREEN_SECONDS = 3;           // speaking turns a dry plant green again in this time

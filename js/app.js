@@ -11,7 +11,11 @@
   let hill, roll, forest, listener, playing = false, last = 0, current = null;
 
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const setState = (s) => { panel.dataset.state = s; };
+  const tuck = $('tuck');
+  const setTucked = (on) => { panel.classList.toggle('tucked', on); tuck.setAttribute('aria-expanded', String(!on)); tuck.setAttribute('aria-label', on ? 'Show the card' : 'Hide the card to see the hill'); };
+  const setState = (s) => { panel.dataset.state = s; if (s !== 'speaking') setTucked(false); };
+  tuck.addEventListener('click', () => setTucked(!panel.classList.contains('tucked')));
+  canvas.addEventListener('click', () => { if (!panel.hidden) setTucked(!panel.classList.contains('tucked')); });
 
   // ---- topic roll ----
   const doRoll = async () => {
@@ -91,7 +95,7 @@
     }
     try { wake = await navigator.wakeLock?.request('screen'); } catch (e) { wake = null; }
     const now = performance.now();
-    sess = { t0: now, last: now, spoke: 0, quietSince: now, started: false, longest: 0, grownAtStart: forest.grownCount(), saved: now };
+    sess = { pauses: [], t0: now, last: now, spoke: 0, quietSince: now, started: false, longest: 0, grownAtStart: forest.grownCount(), saved: now };
     setState('speaking');
     requestAnimationFrame(sessionTick);
   };
@@ -117,7 +121,11 @@
     const dt = Math.min(0.1, (now - sess.last) / 1000); sess.last = now;
     const speaking = listener.speaking(now);
     if (speaking) {
-      if (sess.started) sess.longest = Math.max(sess.longest, (now - sess.quietSince) / 1000);
+      if (sess.started) {
+        const gap = (now - sess.quietSince) / 1000;
+        sess.longest = Math.max(sess.longest, gap);
+        if (gap >= 2) sess.pauses.push(gap);
+      }
       sess.started = true; sess.quietSince = now; sess.spoke += dt;
     }
     const quiet = (now - sess.quietSince) / 1000;
@@ -130,6 +138,15 @@
     requestAnimationFrame(sessionTick);
   };
 
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const drawFeedback = (s) => {
+    const fb = $('fb');
+    fb.textContent = '';
+    if (!window.Assess) return;
+    const items = Assess.review({ text: listener.text(), spoke: s.spoke, pauses: s.pauses, mode: listener.mode });
+    fb.innerHTML = items.map((it) => `<details><summary>${esc(it.area)}<span class="${it.level === 'Good' ? 'good' : ''}">${esc(it.level)}</span></summary><p>${esc(it.note)}</p></details>`).join('');
+  };
+
   const endSession = (silent) => {
     if (!sess) { if (listener) listener.stop(); return; }
     listener.stop();
@@ -138,9 +155,10 @@
     forest.save();
     if (silent) { setState('landed'); return; }
     $('sTime').textContent = mmss(s.spoke);
-    $('sWords').textContent = listener.mode === 'level' ? 'not counted' : String(listener.words());
+    $('sWords').textContent = listener.mode === 'level' ? '–' : String(listener.words());
     $('sPause').textContent = Math.round(s.longest) + 's';
     $('sTrees').textContent = String(Math.max(0, forest.grownCount() - s.grownAtStart));
+    drawFeedback(s);
     soon.textContent = '';
     setState('summary');
   };
