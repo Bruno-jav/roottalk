@@ -2,6 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<script>
+  // phones can keep an old copy of this page: if a newer version is out, load it
+  window.ROOTTALK_VERSION = '11';
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => {
+    if (d.v !== window.ROOTTALK_VERSION && sessionStorage.getItem('rtReload') !== d.v) {
+      sessionStorage.setItem('rtReload', d.v);
+      location.replace(location.pathname + '?v=' + d.v + location.hash);
+    }
+  }).catch(() => {});
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Speaking hill preview</title>
 <meta name="claude:search" content="A calm speaking-practice page where a bare green hill fills with trees as you talk. Tap Give me a topic and topics roll like a lottery draw, then speak: live words and a timer show while trees grow, plants dry during long pauses, and a summary shows time spoken, words and new trees. Full-screen illustrated landscape with one minimal glass panel, similar to a habit tracker.">
@@ -9,7 +21,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 </head>
 <body>
 <canvas id="hill" aria-label="A hill that grows trees as you speak"></canvas>
@@ -52,6 +64,7 @@
     <button id="done" class="main" type="button">Done</button>
   </div>
   <p id="soon" role="status"></p>
+  <p id="ver" aria-hidden="true">v11</p>
 </main>
 
 <section id="bar" aria-label="Test controls" hidden>
@@ -64,13 +77,13 @@
   <p id="count">0 of 0 plants</p>
 </section>
 
-<script src="js/topics.js?v=10"></script>
-<script src="js/questions.js?v=10"></script>
-<script src="js/hill.js?v=10"></script>
-<script src="js/roll.js?v=10"></script>
-<script src="js/assess.js?v=10"></script>
-<script src="js/listen.js?v=10"></script>
-<script src="js/forest.js?v=10"></script>
-<script src="js/app.js?v=10"></script>
+<script src="js/topics.js?v=11"></script>
+<script src="js/questions.js?v=11"></script>
+<script src="js/hill.js?v=11"></script>
+<script src="js/roll.js?v=11"></script>
+<script src="js/assess.js?v=11"></script>
+<script src="js/listen.js?v=11"></script>
+<script src="js/forest.js?v=11"></script>
+<script src="js/app.js?v=11"></script>
 </body>
 </html>
