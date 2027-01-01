@@ -20,6 +20,7 @@
       this.interim = '';
       this.level = 0;
       this.webview = WEBVIEW;
+      this.log = [];
     }
 
     static why(e) {
@@ -61,6 +62,7 @@
 
     // recognition can't be used here: keep going on the voice level
     toLevel(reason) {
+      this.note('to level: ' + reason);
       if (this.rec) { const r = this.rec; this.rec = null; try { r.onend = null; r.abort(); } catch (e) { } }
       this.inSpeech = false;
       this.mode = 'level';
@@ -71,15 +73,20 @@
         .catch((e) => this.onNotice(Listener.why(e)));
     }
 
+    note(m) { this.log.push(((performance.now() / 1000) % 1000).toFixed(1) + ' ' + m); if (this.log.length > 14) this.log.shift(); }
+
     startSpeech() {
+      this.note('speech start');
       const rec = new SR();
       const lang = (navigator.language || '').toLowerCase().startsWith('en') ? navigator.language : 'en-US';
       rec.lang = lang; rec.continuous = !ANDROID; rec.interimResults = true; rec.maxAlternatives = 1;
-      rec.onaudiostart = () => { this.audioOk = true; };
+      rec.onaudiostart = () => { this.audioOk = true; this.note('audio on'); };
+      rec.onstart = () => this.note('rec started');
       rec.onspeechstart = () => { this.audioOk = true; this.inSpeech = true; this.heardAt = performance.now(); };
       rec.onspeechend = () => { this.inSpeech = false; };
       rec.onresult = (ev) => {
         this.audioOk = true;
+        if (!this.current) this.note('words');
         this.heardAt = performance.now();
         // rebuild this round's text from all its results; some phones repeat earlier words in each result
         const parts = [];
@@ -94,6 +101,7 @@
         this.onWords(this.text());
       };
       rec.onerror = (ev) => {
+        this.note('error ' + ev.error);
         if (ev.error === 'no-speech' || ev.error === 'aborted') return;
         if (ev.error === 'not-allowed' && !this.audioOk) {
           // refused: the person said no, or this browser doesn't allow speech here
@@ -106,6 +114,7 @@
         this.toLevel(ev.error || 'error');
       };
       rec.onend = () => {
+        this.note('rec ended');
         // phones stop the recogniser after each phrase or quiet moment: keep the words and start again
         if (this.running && this.rec === rec) {
           if (this.current) { this.finals += ' ' + this.current; this.current = ''; }
