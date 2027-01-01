@@ -52,7 +52,7 @@
     }
     get subject() { return store.subject; }
     set subject(k) { if (ids[k]) { store.subject = k; save(store); } }
-    rowH() { return this.reel.clientHeight / 3; }
+    rowH() { return parseFloat(getComputedStyle(this.reel).getPropertyValue('--row')) || this.reel.clientHeight / 3; }
     fill(items) {
       this.track.replaceChildren(...items.map((it) => { const d = document.createElement('div'); d.className = 'row'; d.textContent = it.t; return d; }));
     }
@@ -70,7 +70,8 @@
       this.fill(items);
       const rows = [...this.track.children];
       const h = this.rowH();
-      const from = 0, to = (target - 1) * h;            // chosen row ends in the middle
+      const off = (this.reel.clientHeight - h) / 2;      // chosen row ends in the middle
+      const from = h - off, to = target * h - off;
       const dur = calm.matches ? 600 : ROLL_MS;
       const t0 = performance.now();
       return new Promise((done) => {
@@ -78,7 +79,7 @@
           const k = Math.min(1, (t - t0) / dur);
           const y = from + (to - from) * ease(k);
           this.track.style.transform = `translate3d(0,${-y}px,0)`;
-          const mid = Math.round(y / h) + 1;
+          const mid = Math.round((y + off) / h);
           rows.forEach((r, i) => r.classList.toggle('on', i === mid));
           if (k < 1) requestAnimationFrame(step);
           else { this.busy = false; this.current = pick; done(pick); }

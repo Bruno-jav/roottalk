@@ -11,11 +11,7 @@
   let hill, roll, forest, listener, playing = false, last = 0, current = null;
 
   const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const tuck = $('tuck');
-  const setTucked = (on) => { panel.classList.toggle('tucked', on); tuck.setAttribute('aria-expanded', String(!on)); tuck.setAttribute('aria-label', on ? 'Show the card' : 'Hide the card to see the hill'); };
-  const setState = (s) => { panel.dataset.state = s; if (s !== 'speaking') setTucked(false); };
-  tuck.addEventListener('click', () => setTucked(!panel.classList.contains('tucked')));
-  canvas.addEventListener('click', () => { if (!panel.hidden) setTucked(!panel.classList.contains('tucked')); });
+  const setState = (s) => { panel.dataset.state = s; };
 
   // ---- topic roll ----
   const doRoll = async () => {

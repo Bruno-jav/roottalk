@@ -10,9 +10,11 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--sky);color:var(--ink);overflow:hidden}
 body{font:16px/1.5 Manrope,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+/* the picture sits above the card and never under it */
+:root{--panelH:calc(clamp(262px,38vh,310px) + env(safe-area-inset-bottom))}
+canvas{position:fixed;left:0;right:0;top:0;width:100%;height:calc(100% - var(--panelH));display:block;touch-action:none}
 
-#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 9vh) 24px 0;text-align:center;pointer-events:none}
+#top{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 3.5vh) 24px 0;text-align:center;pointer-events:none}
 #line{margin:0;font-size:clamp(20px,5.2vw,30px);font-weight:500;letter-spacing:-.01em;line-height:1.15}
 
 #status{position:fixed;left:0;right:0;top:45%;margin:0;text-align:center;font-size:14px;color:var(--ink-soft);transition:opacity .6s}
@@ -39,17 +41,18 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #grow::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:#fff;border:2px solid var(--leaf);box-shadow:0 1px 4px rgba(0,0,0,.2)}
 #grow::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid var(--leaf)}
 
-#panel{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);transform:translateX(-50%);
-  width:min(440px,calc(100% - 32px));padding:14px;border-radius:28px;text-align:center;
-  background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);
-  box-shadow:0 6px 30px rgba(31,58,28,.18);transition:padding .35s}
+#panel{position:fixed;left:0;right:0;bottom:0;height:var(--panelH);box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;
+  padding:10px max(16px,calc((100% - 440px)/2)) calc(env(safe-area-inset-bottom) + 12px);text-align:center;
+  background:var(--sky);border-top:1px solid rgba(31,58,28,.10);
+  display:flex;flex-direction:column;justify-content:safe center}
+#panel > *{flex:none}
 #panel[hidden]{display:none}
-#cat{margin:2px 0 0;font-size:13px;color:var(--ink-soft);height:20px;transition:opacity .3s}
-#reel{--row:76px;height:calc(var(--row)*3);overflow:hidden;position:relative;margin:0 4px;
+#cat{margin:2px 0 6px;font-size:13px;color:var(--ink-soft);height:20px;transition:opacity .3s}
+#reel{--row:48px;height:calc(var(--row)*2.3);overflow:hidden;position:relative;margin:0 4px;
   -webkit-mask-image:linear-gradient(transparent,#000 34%,#000 66%,transparent);mask-image:linear-gradient(transparent,#000 34%,#000 66%,transparent)}
 #track{will-change:transform}
 .row{height:var(--row);display:flex;align-items:center;justify-content:center;padding:0 8px;
-  font-size:clamp(16px,4.3vw,20px);line-height:1.25;font-weight:500;color:var(--ink-soft);text-wrap:balance}
+  font-size:clamp(15px,4.1vw,18px);line-height:1.2;font-weight:500;color:var(--ink-soft);text-wrap:balance}
 .row.on{color:var(--ink);font-weight:600}
 #actions{display:flex;gap:10px;margin-top:10px}
 #actions button{flex:1;height:52px;border-radius:26px;font:inherit;font-weight:600;font-size:16px;cursor:pointer;border:0}
@@ -59,7 +62,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #soon{margin:8px 0 0;font-size:13px;color:var(--ink-soft);min-height:0}
 #soon:empty{display:none}
 /* one button on the opening screen; the reel appears once you roll */
-#panel[data-state=idle]{padding:10px}
+
 #panel[data-state=idle] #cat,#panel[data-state=idle] #reel{display:none}
 #panel[data-state=idle] #actions{margin-top:0}
 #panel[data-state=idle] #start,#panel[data-state=idle] #again,
@@ -83,24 +86,18 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #dot.on{background:var(--leaf);transform:scale(1.25)}
 #dot.dry{background:#a8813e}
 #sum dl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:2px 0 0}
-#sum dl div{padding:8px 2px 7px;border-radius:14px;background:rgba(255,255,255,.45)}
-#sum dd{margin:0;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
+#sum dl div{padding:6px 2px 5px;border-radius:14px;background:rgba(255,255,255,.45)}
+#sum dd{margin:0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.2}
 #sum dt{font-size:11.5px;color:var(--ink-soft);line-height:1.2}
-#fb{margin:8px 0 0;text-align:left}
+#fb{margin:4px 0 0;text-align:left}
 #fb details{border-radius:14px;background:rgba(255,255,255,.32);margin-top:5px}
-#fb summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;cursor:pointer;font-size:15px;font-weight:600}
+#fb summary{list-style:none;display:flex;align-items:center;gap:8px;min-height:36px;padding:0 12px;cursor:pointer;font-size:15px;font-weight:600}
 #fb summary::-webkit-details-marker{display:none}
 #fb summary span{margin-left:auto;font-weight:500;font-size:13px;color:var(--ink-soft)}
 #fb summary span.good{color:var(--leaf)}
 #fb summary::after{content:"";width:7px;height:7px;margin-top:-3px;border-right:1.5px solid var(--ink-soft);border-bottom:1.5px solid var(--ink-soft);transform:rotate(45deg);transition:transform .2s,margin .2s}
 #fb details[open] summary::after{transform:rotate(-135deg);margin-top:4px}
 #fb p{margin:0;padding:0 12px 10px;font-size:14px;line-height:1.4;color:var(--ink-soft)}
-/* the card can be tucked away to see the whole hill */
-#tuck{display:block;margin:-6px auto 4px;width:64px;height:20px;border:0;background:transparent;cursor:pointer;padding:0}
-#tuck i{display:block;margin:0 auto;width:38px;height:5px;border-radius:3px;background:rgba(31,58,28,.28)}
-#tuck:focus-visible{outline:3px solid var(--meadow);outline-offset:2px;border-radius:8px}
-#panel{transition:padding .35s,transform .4s cubic-bezier(.2,.8,.2,1)}
-#panel.tucked{transform:translate(-50%,calc(100% - 30px + env(safe-area-inset-bottom) + 22px))}
 @media (prefers-reduced-motion:reduce){#dot{transition:none}}
 #panel[data-state=rolling] #cat{opacity:0}
 
@@ -112,7 +109,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 #subject svg{width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:2;transition:transform .25s}
 #subject[aria-expanded=true] svg{transform:rotate(180deg)}
 #subject:focus-visible,#sheet button:focus-visible{outline:3px solid var(--meadow);outline-offset:2px}
-#panel[data-state=idle] #subject,#panel[data-state=landed] #subject{display:flex}
+#panel[data-state=idle] #subject{display:flex}
 #panel[data-state=landed] #subject{margin-top:8px}
 #sheet{max-height:min(46vh,380px);overflow-y:auto;margin:0 0 10px;padding:4px;border-radius:20px;background:rgba(255,255,255,.55);
   -webkit-overflow-scrolling:touch;overscroll-behavior:contain}
@@ -128,4 +125,4 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
 @media (prefers-reduced-motion:reduce){#status{transition:none}}
-#ver{position:absolute;right:16px;bottom:6px;margin:0;font-size:10px;color:rgba(79,107,58,.45)}
+#ver{position:absolute;right:12px;bottom:calc(env(safe-area-inset-bottom) + 4px);margin:0;font-size:10px;color:rgba(79,107,58,.45)}
