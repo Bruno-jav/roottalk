@@ -61,6 +61,8 @@
     nomedia: 'This browser can\'t use the microphone. Try Chrome or Safari.',
     other: 'The microphone couldn\'t start. Close other apps using it and try again.',
     nowords: 'Live words aren\'t available here, so I\'m following your voice level instead. Trees still grow and pauses still count.',
+    loading: 'Getting the speech engine ready. The first time it downloads about 45 MB, so it can take a minute. Trees grow while you talk.',
+    ready: '',
     webview: 'Tip: this looks like an app\'s built-in browser, which often can\'t hear you. For speech, open this page in Chrome.'
   };
 
@@ -75,12 +77,12 @@
       onWords: (t) => { said.textContent = t.split(' ').slice(-40).join(' '); },
       onNotice: (w, reason) => {
         if (w === 'denied') { endSession(true); soon.textContent = NOTICES.denied + (listener && listener.webview ? ' ' + NOTICES.webview : ''); }
-        else soon.textContent = (NOTICES[w] || NOTICES.other) + (reason ? ` (${reason})` : '');
+        else if (w in NOTICES) soon.textContent = NOTICES[w] + (reason && NOTICES[w] ? ` (${reason})` : '');
+        else soon.textContent = NOTICES.other;
       }
     });
     try {
       const mode = await listener.start(SIM);
-      if (mode === 'level') soon.textContent = 'This browser can\'t show live words, so I\'m following your voice level. Trees still grow and pauses still count.';
       if (mode === 'sim') soon.textContent = 'Pretend speech, for trying the page.';
     } catch (why) {
       setState('landed');
@@ -101,7 +103,7 @@
     if (!dbg) { dbg = document.createElement('pre'); dbg.style.cssText = 'position:fixed;left:8px;top:8px;right:8px;z-index:99;margin:0;padding:8px;font:11px/1.35 monospace;background:rgba(255,255,255,.88);color:#1f3a1c;border-radius:8px;white-space:pre-wrap;pointer-events:none'; document.body.appendChild(dbg); }
     const L = listener, ua = navigator.userAgent;
     dbg.textContent = [
-      'v8  speech api: ' + (window.SpeechRecognition ? 'yes' : window.webkitSpeechRecognition ? 'webkit' : 'no') + '   app browser: ' + (L.webview ? 'yes' : 'no'),
+      'v9  speech api: ' + (window.SpeechRecognition ? 'yes' : window.webkitSpeechRecognition ? 'webkit' : 'no') + '   app browser: ' + (L.webview ? 'yes' : 'no'),
       'mode: ' + L.mode + '   hearing: ' + (L.audioOk ? 'yes' : 'no') + '   level: ' + (L.level || 0).toFixed(3) + '   sound engine: ' + (L.ctx ? L.ctx.state : L.meter ? L.meter.ctx.state : 'none'),
       'words: ' + L.words(),
       ...L.log,
@@ -193,6 +195,7 @@
       } else {
         forest = new Forest(hill);     // your saved forest, or the bare hill the first time
         panel.hidden = false;
+        setTimeout(() => Listener.preload && Listener.preload(), 1500);
       }
       if (location.hash === '#check') {
         const r = hill.check();

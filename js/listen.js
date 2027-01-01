@@ -1,12 +1,33 @@
 // Listening while you speak. Three ways, best first:
 //  'speech' : the browser's own speech recognition, in English (live words). No API key, no server of ours.
-//  'level'  : no recognition in this browser, so the mic volume tells when you are speaking (no words).
+//  'offline': a free speech engine that runs inside the page (Vosk, English model in assets/speech),
+//             used where the browser's own recognition can't hear; downloaded once (about 45 MB).
+//  'level'  : while that engine loads, or if it can't run, the mic volume tells when you are speaking.
 //  'sim'    : pretend speech, for trying the page where the mic can't be used (add #sim to the address).
 // The page asks listener.speaking(now) every frame; words arrive through onWords(text).
 {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   const ANDROID = /Android/i.test(navigator.userAgent);
   const WEBVIEW = ANDROID && /; wv\)/.test(navigator.userAgent);   // an app's built-in browser
+  const FLAG = 'roottalk.ears';     // 'offline' once this device's own recognition has failed to hear
+  const deviceNeedsOffline = () => { try { return localStorage.getItem(FLAG) === 'offline'; } catch (e) { return false; } };
+  const markOffline = () => { try { localStorage.setItem(FLAG, 'offline'); } catch (e) { } };
+
+  // the offline engine and its English model, loaded once per page
+  let modelPromise = null;
+  const loadScript = (src) => new Promise((ok, bad) => {
+    if (window.Vosk) return ok();
+    const el = document.createElement('script'); el.src = src; el.onload = () => ok(); el.onerror = () => bad('script'); document.head.appendChild(el);
+  });
+  const loadModel = () => {
+    if (!modelPromise) {
+      const base = new URL('assets/speech/', document.baseURI).href;
+      modelPromise = loadScript(base + 'vosk.js?v=1')
+        .then(() => window.Vosk.createModel(base + 'en-model.tar.gz'))
+        .catch((e) => { modelPromise = null; throw e; });
+    }
+    return modelPromise;
+  };
 
   class Listener {
     constructor({ onWords, onNotice }) {
@@ -17,7 +38,7 @@
       this.heardAt = -1e9;      // last moment speech was detected
       this.inSpeech = false;
       this.finals = '';
-      this.interim = '';
+      this.current = '';
       this.level = 0;
       this.webview = WEBVIEW;
       this.log = [];
@@ -42,6 +63,17 @@
       // on Android keep it paused while the recogniser runs, so it can't hold the phone's audio
       if (this.ctx && ANDROID && SR) this.ctx.suspend().catch(() => {});
       if (WEBVIEW) this.onNotice('webview');
+      const forceOffline = /[?&#]ears=offline/.test(location.href);
+      if ((!SR || deviceNeedsOffline() || forceOffline) && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.WebAssembly) {
+        this.note('offline engine' + (SR ? ' (this device\'s own speech failed before)' : ''));
+        let stream;
+        try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+        catch (e) { this.running = false; throw Listener.why(e); }
+        this.mode = 'level';
+        this.startLevel(stream);
+        this.startOffline();
+        return this.mode;
+      }
       if (SR && ANDROID) {
         // Android's recogniser says "not-allowed" unless the site already has the mic,
         // so ask for it first (this shows Chrome's prompt), free it, then start the recogniser.
@@ -67,21 +99,26 @@
       try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
       catch (e) { this.running = false; throw Listener.why(e); }
       this.startLevel(stream);
-      if (SR) { this.mode = 'speech'; this.startSpeech(); } else this.mode = 'level';
+      if (SR) {
+        this.mode = 'speech'; this.startSpeech();
+        this.watch = setTimeout(() => { if (this.running && this.mode === 'speech' && !this.audioOk) this.toLevel('no-audio'); }, 8000);
+      } else this.mode = 'level';
       return this.mode;
     }
 
     // recognition can't be used here: keep going on the voice level
     toLevel(reason) {
       this.note('to level: ' + reason);
+      // the browser's own recognition can't hear on this device: use the offline engine here from now on
+      if (!WEBVIEW && /no-audio|not-allowed|network|service-not-allowed|language-not-supported|start-failed|audio-capture/.test(reason)) markOffline();
       if (this.ctx) this.ctx.resume().catch(() => {});
       if (this.rec) { const r = this.rec; this.rec = null; try { r.onend = null; r.abort(); } catch (e) { } }
       this.inSpeech = false;
       this.mode = 'level';
-      if (this.meter) { this.onNotice('nowords', reason); return; }
+      if (this.meter) { this.startOffline(); return; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { this.onNotice('nomedia'); return; }
-      navigator.mediaDevices.getUserMedia({ audio: true })
-        .then((st) => { if (!this.running) { st.getTracks().forEach(t => t.stop()); return; } this.startLevel(st); this.onNotice('nowords', reason); })
+      navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
+        .then((st) => { if (!this.running) { st.getTracks().forEach(t => t.stop()); return; } this.startLevel(st); this.startOffline(); })
         .catch((e) => this.onNotice(Listener.why(e)));
     }
 
@@ -150,6 +187,42 @@
       try { rec.start(); } catch (e) { this.toLevel('start-failed'); }
     }
 
+    // words from the offline engine, fed from the same mic stream as the volume meter
+    startOffline() {
+      if (!this.meter || this.offline || !window.WebAssembly) { if (!window.WebAssembly) this.onNotice('nowords'); return; }
+      this.onNotice('loading');
+      this.note('loading offline engine');
+      const t0 = performance.now();
+      loadModel().then((model) => {
+        if (!this.running || !this.meter) return;
+        const { ctx, src } = this.meter;
+        const rec = new model.KaldiRecognizer(ctx.sampleRate);
+        rec.on('result', (m) => {
+          const t = (m.result && m.result.text || '').trim();
+          if (!t) return;
+          this.finals += ' ' + t; this.current = ''; this.heardAt = performance.now();
+          this.onWords(this.text());
+        });
+        rec.on('partialresult', (m) => {
+          const p = (m.result && m.result.partial || '').trim();
+          if (!p || p === this.current) return;
+          if (!this.current) this.note('words');
+          this.current = p; this.heardAt = performance.now();
+          this.onWords(this.text());
+        });
+        const node = ctx.createScriptProcessor(4096, 1, 1);
+        node.onaudioprocess = (e) => { if (this.offline) { try { rec.acceptWaveform(e.inputBuffer); } catch (err) { } } };
+        src.connect(node); node.connect(ctx.destination);     // the node outputs silence; this keeps it running
+        this.offline = { rec, node };
+        this.mode = 'offline';
+        this.note('offline engine ready in ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s');
+        this.onNotice('ready');
+      }).catch((e) => {
+        this.note('offline engine failed: ' + e);
+        if (this.running) this.onNotice('nowords', 'offline-failed');
+      });
+    }
+
     startLevel(stream) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!stream) return;
@@ -175,7 +248,7 @@
         if (this.levelVoice && this.mode === 'level') this.heardAt = now;
         this.meterRaf = requestAnimationFrame(loop);
       };
-      this.meter = { ctx, stream };
+      this.meter = { ctx, stream, src };
       if (ctx.state === 'suspended') ctx.resume().catch(() => {});
       loop();
     }
@@ -193,8 +266,9 @@
     // Is the person speaking right now?
     speaking(now) {
       if (!this.running) return false;
-      if (this.mode === 'speech') return this.inSpeech && now - this.heardAt < 1500 || now - this.heardAt < 900 || (!!this.levelVoice && now - this.heardAt < 4000);
+      if (this.mode === 'speech') return this.inSpeech && now - this.heardAt < 1500 || now - this.heardAt < 900 || (!!this.levelVoice && (now - this.heardAt < 4000 || !this.audioOk));
       if (this.mode === 'level') return !!this.levelVoice;
+      if (this.mode === 'offline') return !!this.levelVoice || now - this.heardAt < 900;
       return now - this.heardAt < 700;
     }
 
@@ -204,6 +278,7 @@
     stop() {
       this.running = false;
       if (this.rec) { const r = this.rec; this.rec = null; try { r.onend = null; r.stop(); } catch (e) { } }
+      if (this.offline) { const o = this.offline; this.offline = null; try { o.node.disconnect(); o.rec.remove(); } catch (e) { } }
       if (this.meter) {
         cancelAnimationFrame(this.meterRaf);
         this.meter.stream.getTracks().forEach(t => t.stop());
@@ -218,4 +293,6 @@
 
   window.Listener = Listener;
   window.hasSpeechRecognition = !!SR;
+  // start fetching the engine early on devices that will need it
+  Listener.preload = () => { if ((!SR || deviceNeedsOffline()) && window.WebAssembly) loadModel().catch(() => {}); };
 }
